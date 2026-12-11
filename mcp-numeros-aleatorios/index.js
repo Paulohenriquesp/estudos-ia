@@ -1,8 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import express from 'express';
 import { z } from 'zod';
 
-// O servidor apresenta suas ferramentas para um cliente MCP.
+// Cada requisição recebe seu próprio servidor MCP.
+function criarServidor() {
 const server = new McpServer({ name: 'numeros-aleatorios', version: '1.0.0' });
 
 server.registerTool(
@@ -37,5 +39,42 @@ server.registerTool(
     return { content: [{ type: 'text', text: `Número sorteado: ${numero}` }] };
   },
 );
-// stdio troca mensagens MCP pela entrada e saída padrão do processo.
-await server.connect(new StdioServerTransport());
+  return server;
+}
+
+const app = express();
+app.use(express.json());
+
+// Abrir a URL no navegador faz uma requisição GET, não uma chamada MCP.
+app.get('/mcp', (req, res) => {
+  res.set('Allow', 'POST');
+  res.status(405).json({
+    jsonrpc: '2.0',
+    error: { code: -32000, message: 'Use um cliente MCP com transporte Streamable HTTP para se conectar a este endereço.' },
+    id: null,
+  });
+});
+
+// O transporte sem estado trata cada requisição de forma independente.
+app.post('/mcp', async (req, res) => {
+  const server = criarServidor();
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  res.on('close', () => {
+    transport.close();
+    server.close();
+  });
+
+  try {
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  } catch (error) {
+    console.error('Erro ao processar requisição MCP:', error);
+    if (!res.headersSent) {
+      res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Erro interno do servidor' }, id: null });
+    }
+  }
+});
+
+app.listen(3000, '127.0.0.1', () => {
+  console.log('Servidor MCP disponível em http://localhost:3000/mcp');
+});

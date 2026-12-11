@@ -1,18 +1,13 @@
 # Meu primeiro servidor MCP: números aleatórios
 
-Este projeto usa Node.js e o SDK oficial do MCP para disponibilizar duas ferramentas:
+Este projeto usa Node.js, Express e o SDK oficial do MCP para disponibilizar duas ferramentas:
 
-- `gerar_numero_aleatorio`: recebe `minimo` e `maximo` e sorteia um inteiro dentro do intervalo, incluindo os dois limites. Os valores aceitos vão de -1.000.000.000 a 1.000.000.000.
-- `gerar_numero_ate_limite`: recebe somente `limite` e sorteia um inteiro de 1 até esse valor, incluindo o limite. Por exemplo, com limite 100, o resultado fica entre 1 e 100. O limite deve ser um inteiro entre 1 e 1.000.000.000.
+- `gerar_numero_aleatorio`: sorteia um inteiro entre `minimo` e `maximo`, incluindo os limites. Os valores aceitos vão de -1.000.000.000 a 1.000.000.000.
+- `gerar_numero_ate_limite`: sorteia um inteiro de 1 até `limite`, incluindo o limite. O limite deve ser um inteiro entre 1 e 1.000.000.000.
 
-## Como funciona
+O Express recebe requisições HTTP na porta 3000. O middleware `express.json()` interpreta o corpo JSON e o transporte Streamable HTTP do SDK encaminha as mensagens MCP para as ferramentas em `/mcp`. O servidor opera sem sessões: cada requisição é independente.
 
-1. Um aplicativo compatível com MCP inicia este programa como um processo local.
-2. O cliente descobre a ferramenta e os parâmetros que ela aceita.
-3. Quando solicitada, a ferramenta executa a função em `index.js` e devolve o resultado ao cliente.
-4. A comunicação usa **stdio**: entrada e saída padrão do processo. Por isso, não use `console.log` no servidor: a saída padrão é reservada para mensagens MCP. Para depuração, use `console.error`.
-
-MCP é a forma de comunicação; o sorteio em si é feito por código JavaScript. Este exemplo usa `Math.random()`, adequado para estudos, mas não para segurança ou sorteios que exijam aleatoriedade criptográfica.
+O sorteio usa `Math.random()`, adequado para estudos, mas não para segurança ou sorteios que exijam aleatoriedade criptográfica.
 
 ## Instalar e testar
 
@@ -20,28 +15,15 @@ Requisito: Node.js 18 ou superior. No PowerShell, dentro desta pasta:
 
 ```powershell
 npm install
-npm run inspector
+npm start
 ```
 
-Abra o endereço informado pelo Inspector. Na interface, conecte-se ao servidor, abra **Tools**, selecione `gerar_numero_aleatorio`, informe por exemplo `minimo = 1` e `maximo = 100` e execute a ferramenta. Para testar a segunda versão, selecione `gerar_numero_ate_limite`, informe `limite = 100` e execute. O Inspector pode solicitar a instalação do seu pacote na primeira execução.
+Em outro terminal, execute `npm run inspector`. No Inspector, selecione **Streamable HTTP**, informe `http://localhost:3000/mcp` e conecte-se. Em **Tools**, selecione uma das ferramentas e informe seus parâmetros. Pressione Ctrl+C no terminal do servidor para encerrá-lo.
 
-`npm start` inicia o servidor diretamente, mas ele fica aguardando um cliente MCP; não é um programa interativo de terminal. Pressione Ctrl+C para encerrar.
+Abrir `/mcp` diretamente no navegador envia uma requisição GET. Como este servidor sem sessões recebe as mensagens MCP por POST, ele responde com uma orientação e o status 405; use o Inspector ou outro cliente MCP para chamar as ferramentas.
 
 ## Conectar a um aplicativo MCP
 
-O formato exato depende do aplicativo. Uma configuração comum para um servidor local é:
-
-```json
-{
-  "mcpServers": {
-    "numeros-aleatorios": {
-      "command": "node",
-      "args": ["C:\\Users\\Paulo Henrique\\Desktop\\estudos-ia\\mcp-numeros-aleatorios\\index.js"]
-    }
-  }
-}
-```
-
-Consulte a documentação do seu aplicativo para saber onde salvar essa configuração e reinicie-o se necessário. Depois, experimente pedir: “gere um número aleatório de 1 a 100”.
+Configure o cliente para usar o transporte **Streamable HTTP** e a URL `http://localhost:3000/mcp`. O formato da configuração depende do aplicativo. O servidor escuta apenas conexões locais.
 
 Documentação: [servidores no SDK oficial](https://ts.sdk.modelcontextprotocol.io/server) e [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector).
